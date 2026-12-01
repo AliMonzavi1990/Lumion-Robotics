@@ -39,9 +39,15 @@ export default function DashboardCharts() {
 
   // Data from the backend. useMemo keeps the fetcher stable until the range changes.
   const activityFetcher = useMemo(() => () => getActivity(period), [period]);
-  const batteryFetcher = useMemo(() => () => getBattery(batteryPeriod), [batteryPeriod]);
+  const batteryFetcher = useMemo(
+    () => () => getBattery(batteryPeriod),
+    [batteryPeriod],
+  );
   const activity = usePolling(activityFetcher, 30000);
-  const battery = usePolling(batteryFetcher, batteryPeriod === "live" ? 2000 : 30000);
+  const battery = usePolling(
+    batteryFetcher,
+    batteryPeriod === "live" ? 2000 : 30000,
+  );
 
   const mowingData = activity.data ?? [];
   const batteryData = battery.data ?? [];
@@ -51,7 +57,7 @@ export default function DashboardCharts() {
       {/* Mowing and charging chart */}
       <div className="chart-card">
         <div className="chart-header">
-          <h3>Mowing and charging time</h3>
+          <h3>Mowing and charging time (min)</h3>
 
           <select
             value={period}
@@ -86,9 +92,11 @@ export default function DashboardCharts() {
 
               <Tooltip
                 contentStyle={tooltipStyle}
-                formatter={(value, name) => [`${value} min`, name]}
+                formatter={(value, name) => [
+                  `${Number(value).toFixed(1)} min`,
+                  name,
+                ]}
               />
-
               <Bar
                 dataKey="mowing"
                 name="Mowing"
@@ -119,7 +127,9 @@ export default function DashboardCharts() {
             Charging
           </span>
         </div>
-        {activity.error && <p className="note">Cannot load data. Is the backend running?</p>}
+        {activity.error && (
+          <p className="note">Cannot load data. Is the backend running?</p>
+        )}
       </div>
 
       {/* Battery level chart */}
@@ -215,7 +225,9 @@ export default function DashboardCharts() {
             AI predicted
           </span>
         </div>
-        {battery.error && <p className="note">Cannot load data. Is the backend running?</p>}
+        {battery.error && (
+          <p className="note">Cannot load data. Is the backend running?</p>
+        )}
       </div>
     </section>
   );

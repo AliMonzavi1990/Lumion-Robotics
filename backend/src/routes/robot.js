@@ -33,15 +33,34 @@ function addEvent(robotId, level, type, message) {
 async function updateSession(robotId, d, prev) {
   const gapMin = prev ? (Date.now() - new Date(prev.ts).getTime()) / 60000 : 0;
   const activeMin =
-    prev?.state === "mowing" ? Math.min(gapMin, MAX_GAP_MIN) : 0;
+    prev?.state === "mowing" && gapMin <= MAX_GAP_MIN ? gapMin : 0;
   const obstacle = d.obstacle_detected ? 1 : 0;
 
-  const open = (
+  let open = (
     await query(
-      "SELECT id FROM mowing_sessions WHERE robot_id = $1 AND ended_at IS NULL ORDER BY id DESC LIMIT 1",
+      `SELECT id
+   FROM mowing_sessions
+   WHERE robot_id = $1 AND ended_at IS NULL
+   ORDER BY id DESC
+   LIMIT 1`,
       [robotId],
     )
   ).rows[0];
+
+  // Close an old session if telemetry stopped for too long
+  if (open && prev && gapMin > MAX_GAP_MIN) {
+    await query(
+      `UPDATE mowing_sessions
+     SET ended_at = $2,
+         area_m2 = $3,
+         battery_end_pct = $4,
+         status = 'Aborted'
+     WHERE id = $1`,
+      [open.id, prev.ts, prev.area_m2, prev.battery_pct],
+    );
+
+    open = null;
+  }
 
   if (d.state === "mowing" || d.state === "paused") {
     if (!open) {
