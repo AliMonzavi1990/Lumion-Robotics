@@ -123,8 +123,8 @@ router.get("/robots/:id/activity", async (req, res) => {
   if (req.query.range === "month") {
     const { rows } = await query(
       `SELECT ('W' || row_number() OVER (ORDER BY gs.week_start))::text AS name,
-              COALESCE(SUM(s.duration_min), 0)::int AS mowing,
-              COALESCE(SUM(s.charging_min), 0)::int AS charging
+              COALESCE(SUM(s.duration_min), 0)::float8 AS mowing,
+              COALESCE(SUM(s.charging_min), 0)::float8 AS charging
        FROM generate_series(
               date_trunc('week', now()) - interval '49 days',
               date_trunc('week', now()),
@@ -144,8 +144,8 @@ router.get("/robots/:id/activity", async (req, res) => {
 
   const { rows } = await query(
     `SELECT to_char(gs.day_start, 'Dy') AS name,
-            COALESCE(SUM(s.duration_min), 0)::int AS mowing,
-            COALESCE(SUM(s.charging_min), 0)::int AS charging
+            COALESCE(SUM(s.duration_min), 0)::float8 AS mowing,
+            COALESCE(SUM(s.charging_min), 0)::float8 AS charging
      FROM generate_series(
             date_trunc('day', now()) - interval '6 days',
             date_trunc('day', now()),
