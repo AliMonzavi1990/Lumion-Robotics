@@ -11,7 +11,7 @@ async function main() {
 
 main()
   .catch((err) => {
-    console.error("Could not create the tables:", err.message);
+    console.error("Could not create the tables:", err);
     process.exitCode = 1;
   })
   .finally(() => pool.end());

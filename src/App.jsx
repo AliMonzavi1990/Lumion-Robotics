@@ -95,7 +95,11 @@ function SideItem({ content, icon: Icon, activeItem, onSelect }) {
         <p>{content}</p>
       </div>
 
-      <ChevronRight size={17} strokeWidth={1.8} color="var(--text)" />
+      <ChevronRight
+        size={17}
+        strokeWidth={1.8}
+        color={isActive ? "var(--on-accent)" : "var(--text)"}
+      />
     </button>
   );
 }

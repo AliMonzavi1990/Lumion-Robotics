@@ -32,7 +32,8 @@ function addEvent(robotId, level, type, message) {
 // when the previous sample was "mowing". Pauses and docking are not counted.
 async function updateSession(robotId, d, prev) {
   const gapMin = prev ? (Date.now() - new Date(prev.ts).getTime()) / 60000 : 0;
-  const activeMin = prev?.state === "mowing" ? Math.min(gapMin, MAX_GAP_MIN) : 0;
+  const activeMin =
+    prev?.state === "mowing" ? Math.min(gapMin, MAX_GAP_MIN) : 0;
   const obstacle = d.obstacle_detected ? 1 : 0;
 
   const open = (
@@ -82,7 +83,13 @@ async function updateSession(robotId, d, prev) {
 
   // Charging time: only while the battery is below 100% (a full robot that
   // stays on the dock for hours does not add charging time).
-  if (d.state === "docked" && prev && prev.state !== "mowing" && prev.state !== "paused" && prev.battery_pct < 100) {
+  if (
+    d.state === "docked" &&
+    prev &&
+    prev.state !== "mowing" &&
+    prev.state !== "paused" &&
+    prev.battery_pct < 100
+  ) {
     await query(
       `UPDATE mowing_sessions
        SET charging_min = charging_min + $2
@@ -107,9 +114,12 @@ router.post("/telemetry", requireRobotKey, async (req, res) => {
       robotId,
       "Warning",
       "invalid_payload",
-      "Rejected telemetry: " + JSON.stringify(parsed.error.issues).slice(0, 300),
+      "Rejected telemetry: " +
+        JSON.stringify(parsed.error.issues).slice(0, 300),
     );
-    return res.status(400).json({ error: "invalid payload", issues: parsed.error.issues });
+    return res
+      .status(400)
+      .json({ error: "invalid payload", issues: parsed.error.issues });
   }
 
   const d = parsed.data;
@@ -121,19 +131,59 @@ router.post("/telemetry", requireRobotKey, async (req, res) => {
   ).rows[0];
 
   await query(
-    `INSERT INTO telemetry_samples(robot_id, battery_pct, state, area_m2, lat, lng)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [robotId, d.battery_pct, d.state, d.area_m2, d.lat ?? null, d.lng ?? null],
+    `INSERT INTO telemetry_samples(
+    robot_id, battery_pct, state, area_m2, lat, lng,
+    battery_health_percent, temperature_c, grass_moisture,
+    terrain_slope_percent, runtime_minutes, grass_height_cm,
+    charge_cycle, area_cut_m2, grass_density
+  )
+  VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+    $11, $12, $13, $14, $15
+  )`,
+    [
+      robotId,
+      d.battery_pct,
+      d.state,
+      d.area_m2,
+      d.lat ?? null,
+      d.lng ?? null,
+      d.battery_health_percent ?? null,
+      d.temperature_c ?? null,
+      d.grass_moisture ?? null,
+      d.terrain_slope_percent ?? null,
+      d.runtime_minutes ?? null,
+      d.grass_height_cm ?? null,
+      d.charge_cycle ?? null,
+      d.area_cut_m2 ?? null,
+      d.grass_density ?? null,
+    ],
   );
-  await query("UPDATE robots SET last_seen_at = now() WHERE id = $1", [robotId]);
+  await query("UPDATE robots SET last_seen_at = now() WHERE id = $1", [
+    robotId,
+  ]);
   await updateSession(robotId, d, prev);
 
   if (d.obstacle_detected) {
-    await addEvent(robotId, "Warning", "obstacle", "Obstacle detected, path adjusted");
+    await addEvent(
+      robotId,
+      "Warning",
+      "obstacle",
+      "Obstacle detected, path adjusted",
+    );
   }
   if (prev && prev.state !== d.state) {
-    if (prev.state === "mowing" && d.state === "returning" && d.battery_pct < 20) {
-      await addEvent(robotId, "Warning", "low_battery", "Low battery, returning to dock");
+    if (
+      prev.state === "mowing" &&
+      d.state === "returning" &&
+      d.battery_pct < 20
+    ) {
+      await addEvent(
+        robotId,
+        "Warning",
+        "low_battery",
+        "Low battery, returning to dock",
+      );
     } else {
       const [level, message] = STATE_EVENTS[d.state];
       await addEvent(robotId, level, "state", message);

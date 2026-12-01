@@ -14,8 +14,14 @@ const AREA_PER_TICK = 1.5;
 const CHARGE_PER_TICK = 1;
 const OBSTACLE_CHANCE = 0.005;
 
-const s = { state: "docked", battery: 66, area: 0, ticks: 0, count: 0 };
-
+const s = {
+  state: "docked",
+  battery: 66,
+  area: 0,
+  ticks: 0,
+  count: 0,
+  runtimeMinutes: 0,
+};
 function call(path, options = {}) {
   return fetch(API + path, {
     ...options,
@@ -48,7 +54,10 @@ async function handleCommand() {
     s.state = "mowing";
   } else if (cmd.type === "pause" && s.state === "mowing") {
     s.state = "paused";
-  } else if (cmd.type === "dock" && (s.state === "mowing" || s.state === "paused")) {
+  } else if (
+    cmd.type === "dock" &&
+    (s.state === "mowing" || s.state === "paused")
+  ) {
     s.state = "returning";
     s.ticks = 0;
   }
@@ -58,6 +67,7 @@ async function handleCommand() {
 function step() {
   let obstacle = false;
   if (s.state === "mowing") {
+    s.runtimeMinutes += 2 / 60;
     s.battery -= DRAIN_PER_TICK;
     s.area = Math.min(TOTAL_AREA, s.area + AREA_PER_TICK);
     obstacle = Math.random() < OBSTACLE_CHANCE;
@@ -82,11 +92,24 @@ async function send(obstacle) {
     battery_pct: bad ? 150 : s.battery,
     state: s.state,
     area_m2: Math.round(s.area * 10) / 10,
+    battery_health_percent: 95,
+    temperature_c: 25,
+    grass_moisture: 40,
+    terrain_slope_percent: 5,
+    runtime_minutes: Math.floor(s.runtimeMinutes),
+    grass_height_cm: 8,
+    charge_cycle: 20,
+    area_cut_m2: Math.floor(s.area),
+    grass_density: "Medium",
   };
   if (obstacle) body.obstacle_detected = true;
 
-  const res = await call("/telemetry", { method: "POST", body: JSON.stringify(body) });
-  if (!res.ok) console.log("rejected:", res.status, bad ? "(invalid on purpose)" : "");
+  const res = await call("/telemetry", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  if (!res.ok)
+    console.log("rejected:", res.status, bad ? "(invalid on purpose)" : "");
 }
 
 async function loop() {

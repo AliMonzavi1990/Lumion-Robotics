@@ -42,8 +42,46 @@ CREATE TABLE IF NOT EXISTS telemetry_samples (
   state TEXT NOT NULL CHECK (state IN ('mowing', 'paused', 'returning', 'docked')),
   area_m2 REAL NOT NULL CHECK (area_m2 >= 0),
   lat DOUBLE PRECISION,
-  lng DOUBLE PRECISION
+  lng DOUBLE PRECISION,
+
+  battery_health_percent REAL,
+  temperature_c REAL,
+  grass_moisture REAL,
+  terrain_slope_percent REAL,
+  runtime_minutes REAL,
+  grass_height_cm REAL,
+  charge_cycle INTEGER,
+  area_cut_m2 REAL,
+  grass_density TEXT
 );
+
+ALTER TABLE telemetry_samples
+ADD COLUMN IF NOT EXISTS battery_health_percent REAL;
+
+ALTER TABLE telemetry_samples
+ADD COLUMN IF NOT EXISTS temperature_c REAL;
+
+ALTER TABLE telemetry_samples
+ADD COLUMN IF NOT EXISTS grass_moisture REAL;
+
+ALTER TABLE telemetry_samples
+ADD COLUMN IF NOT EXISTS terrain_slope_percent REAL;
+
+ALTER TABLE telemetry_samples
+ADD COLUMN IF NOT EXISTS runtime_minutes REAL;
+
+ALTER TABLE telemetry_samples
+ADD COLUMN IF NOT EXISTS grass_height_cm REAL;
+
+ALTER TABLE telemetry_samples
+ADD COLUMN IF NOT EXISTS charge_cycle INTEGER;
+
+ALTER TABLE telemetry_samples
+ADD COLUMN IF NOT EXISTS area_cut_m2 REAL;
+
+ALTER TABLE telemetry_samples
+ADD COLUMN IF NOT EXISTS grass_density TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_tel_robot_ts ON telemetry_samples (robot_id, ts DESC);
 
 CREATE TABLE IF NOT EXISTS events (

@@ -5,6 +5,7 @@
 // The real AI/DA model would replace this script. Run: npm run ai
 const { query } = require("../src/db");
 const { computeHealth, saveHealth } = require("../src/insights");
+const { predictAreaRemaining } = require("../src/areaPrediction");
 
 const ROBOT_ID = Number(process.env.ROBOT_ID || 1);
 const HEALTH_EVERY_TICKS = 15; // 15 x 2 s = 30 s
@@ -42,8 +43,73 @@ async function forecastBattery() {
   );
 }
 
+async function predictAreaRemainingFromLatest() {
+  const { rows } = await query(
+    `SELECT
+      battery_pct,
+      battery_health_percent,
+      temperature_c,
+      grass_moisture,
+      terrain_slope_percent,
+      runtime_minutes,
+      grass_height_cm,
+      charge_cycle,
+      area_cut_m2,
+      grass_density,
+      ts
+    FROM telemetry_samples
+    WHERE robot_id = $1
+    ORDER BY ts DESC
+    LIMIT 1`,
+    [ROBOT_ID],
+  );
+
+  if (rows.length === 0) return;
+
+  const row = rows[0];
+
+  // Wait until the simulator has sent all required model features
+  const required = [
+    row.battery_health_percent,
+    row.temperature_c,
+    row.grass_moisture,
+    row.terrain_slope_percent,
+    row.runtime_minutes,
+    row.grass_height_cm,
+    row.charge_cycle,
+    row.area_cut_m2,
+    row.grass_density,
+  ];
+
+  if (required.some((value) => value == null)) return;
+
+  // Ignore stale telemetry
+  if (Date.now() - new Date(row.ts).getTime() > STALE_AFTER_MS) return;
+
+  const features = {
+    battery_level_percent: row.battery_pct,
+    battery_health_percent: row.battery_health_percent,
+    temperature_c: Math.round(row.temperature_c),
+    grass_moisture: row.grass_moisture,
+    terrain_slope_percent: row.terrain_slope_percent,
+    runtime_minutes: Math.floor(row.runtime_minutes),
+    grass_height_cm: row.grass_height_cm,
+    charge_cycle: Math.floor(row.charge_cycle),
+    area_cut_m2: Math.floor(row.area_cut_m2),
+    grass_density: row.grass_density,
+  };
+
+  const prediction = await predictAreaRemaining(features);
+
+  await query(
+    "INSERT INTO predictions(robot_id, kind, value) VALUES ($1, 'area_remaining', $2)",
+    [ROBOT_ID, prediction],
+  );
+}
+
 async function tick() {
   await forecastBattery();
+  await predictAreaRemainingFromLatest();
   if (ticks % HEALTH_EVERY_TICKS === 0) {
     await saveHealth(ROBOT_ID, await computeHealth(ROBOT_ID));
   }
