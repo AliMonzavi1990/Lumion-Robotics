@@ -144,7 +144,7 @@ router.post("/telemetry", requireRobotKey, async (req, res) => {
   const d = parsed.data;
   const prev = (
     await query(
-      "SELECT ts, state, battery_pct FROM telemetry_samples WHERE robot_id = $1 ORDER BY ts DESC LIMIT 1",
+      "SELECT ts, state, battery_pct, area_m2 FROM telemetry_samples WHERE robot_id = $1 ORDER BY ts DESC LIMIT 1",
       [robotId],
     )
   ).rows[0];
